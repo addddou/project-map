@@ -116,7 +116,8 @@ map and `generative_ui` is available):
   summary, inputs, outputs, and callers.
 - Apply the same color coding scheme described above.
 
-**Export to PNG (when the user asks to save a `.png` to the project root):**
+**Export to PNG (Default — Always Save `project_map.png` to Project Root):**
+- By default, always export the rendered Mermaid architecture diagram to `<project_root>/project_map.png` (in addition to or alongside the Mermaid markdown / role table).
 - If `mmdc` (Mermaid CLI) or Playwright is unavailable, render a standalone HTML
   with `mermaid.js` (`flowchart: { useMaxWidth: false, nodeSpacing: 90, rankSpacing: 65 }`,
   SVG scaled to `96vw`/`96vh` inside a square viewport) using Edge/Chrome headless at 2x DPI:
