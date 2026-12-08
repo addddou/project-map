@@ -1,8 +1,8 @@
 {
   "name": "project-map",
   "displayName": "Project Map",
-  "version": "1.0.0",
-  "description": "Scan a project workspace and visualize file relationships, main entry scripts, src/ modules, tools/, COMSOL .mph models, MATLAB .m scripts, training/test data, Excel sheets, and PDF papers.",
+  "version": "1.1.0",
+  "description": "Scan a project workspace and render a graphify-style interactive HTML architecture map (vis-network) and PNG snapshot, preserving file roles, I/O summaries, COMSOL .mph models, MATLAB .m scripts, ML pipelines, datasets, and PDF literature dependencies.",
   "suggestedPrompts": [
     "用 project-map 可视化当前项目的所有文件关系",
     "找出这个项目的 main 主入口和 src 文件夹各文件的作用",

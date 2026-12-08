@@ -57,79 +57,54 @@ For each code file (`.m`, `.py`, `.ipynb`, `.sh`, `.ps1`):
    weight file are fundamentally different; never place them in the same subgraph
    simply because both are called "model".
 
-### 3. Render Visual Architecture & Role Summary
+### 3. Render Interactive Graph, PNG & Role Summary
 
-#### Mermaid Flowchart Rules (default output)
+#### Interactive Graph (Default — `project_map.html` + `project_map.png`)
+By default, render a `graphify`-style interactive `vis-network` HTML map (`<project_root>/project_map.html`) plus a 2x-DPI snapshot (`<project_root>/project_map.png`) using the bundled renderer `scripts/render_map.py` (located beside this `SKILL.md`):
 
-**Layout — aim for a square, not a wide banner:**
-- Prefer `flowchart TD` (top-down) over `flowchart LR` (left-right) so the
-  diagram grows vertically and stays compact.
-- Use `subgraph` blocks to cluster related nodes; keep the number of top-level
-  columns ≤ 3 so the chart does not become a wide horizontal strip.
-- If you must use `flowchart LR`, balance the number of rows and columns so the
-  aspect ratio stays close to 1:1.
+1. **Build `project_map.json`** in your scratch folder (`<appDataDir>/brain/<conversation-id>/scratch/project_map.json`) with all discovered nodes and directional edges:
+   ```json
+   {
+     "title": "<Project Name> 项目架构与文件关系图",
+     "nodes": [
+       {
+         "id": "run_batch",
+         "label": "run_batch_gen.m",
+         "group": "main",
+         "path": "run_batch_gen.m",
+         "role": "主入口脚本",
+         "summary": "并行 LHS 采样并调用 COMSOL LiveLink 批量计算色散",
+         "inputs": ["2Dband.mph", "src/extract_branch.m"],
+         "outputs": ["output/dataset_2D_part*.mat/.csv"]
+       }
+     ],
+     "edges": [
+       {"from": "extract_branch", "to": "run_batch", "kind": "call", "label": "提供特征枝提取"},
+       {"from": "run_batch", "to": "parts", "kind": "data", "label": "outputs"}
+     ]
+   }
+   ```
+   - **Valid `group` values** (mapped to `project-map`'s 8 subsystem colors):
+     `main` (Main / Entry, blue `#4A90D9`), `core` (Core Modules, purple `#7B5EA7`), `tool` (Tools & Utilities, teal `#2AACB8`), `sim` (Simulation `.mph`/`.slx`, orange `#E8853D`), `ml` (ML Weights / Checkpoints, coral `#D94F4F`), `data` (Data & Figures, green `#4CAF50`), `legacy` (Test & Legacy, grey `#9E9E9E`), `docs` (Docs & Literature, yellow `#F5C518`).
+   - **Edge Direction & Line Semantics (CRITICAL):**
+     - Every edge is strictly directional (`from` → `to`).
+     - `kind: "data"` (solid line): **`upstream data/file/array --> downstream consumer/artifact`** (`outputs`, `loads`, `saves`, `stats`).
+     - `kind: "call"` (dashed line): **`callee -.-> caller`** (module/solver/weights providing functionality to the calling script, e.g., `extract_branch -.-> run_batch_gen`, `model.py -.-> train_surrogate.py`, `dispersion_metrics.py -.-> eval_surrogate.py`).
+   - **No orphan-input nodes (except true root sources):** Every code, model, and artifact node—other than true root sources that require no upstream input (e.g., a `.mph` simulation file)—must have at least one incoming edge.
+   - **No unexplained terminal sinks:** Every script that writes files or returns computed metrics must have outgoing edges, or explicitly note `(terminal output only)` in `summary`/`label`.
+   - **Avoid false groupings:** Never assign `.mph` simulation files and ML checkpoints to the same `group` even if both live under `model/`.
 
-**Data-flow pipeline — place intermediate processors IN the pipeline:**
-- When a core function (e.g., `src/extract_branch.m`) is called inside a main
-  script's loop and directly determines what gets written to output, place that
-  function **between** the driving script and the output data nodes in the
-  diagram — not off to the side — so the reader can see the full chain:
-  `run_script → core_function → output_data`.
-- Use a dashed back-edge (`-.->`) only for feedback or fallback paths (e.g.,
-  retry loops), clearly labelled.
+2. **Render `project_map.html` and `project_map.png`:**
+   ```powershell
+   python "<skill_dir>/scripts/render_map.py" "<scratch_dir>/project_map.json" -o "<project_root>/project_map.html" --png "<project_root>/project_map.png"
+   ```
+   - Pass `--lang en` if the user asks for an English UI (default is `zh`).
+   - Omit `--png` if the user asks for HTML only, or if headless Edge/Chrome is unavailable (fall back to Mermaid PNG export below if needed).
+   - Always inspect `<project_root>/project_map.png` with `read_file` to verify nodes are readable, not clipped, and separated by subsystem colors with the sidebar & legend visible.
 
-**Color coding to highlight component relationships:**
-- Assign a consistent `style` or `classDef` color to each logical group so
-  related nodes share a visual identity across the diagram:
-  - **Main / Entry scripts** — blue tones (e.g., `fill:#4A90D9,color:#fff`)
-  - **Core algorithm modules (src/)** — purple/violet (e.g., `fill:#7B5EA7,color:#fff`)
-  - **Tools / Utilities** — teal/cyan (e.g., `fill:#2AACB8,color:#fff`)
-  - **COMSOL / Simulation files (.mph)** — orange (e.g., `fill:#E8853D,color:#fff`)
-  - **ML model weights / checkpoints** — coral/red (e.g., `fill:#D94F4F,color:#fff`)
-  - **Output / Data artifacts** — green (e.g., `fill:#4CAF50,color:#fff`)
-  - **Test / Legacy data** — grey (e.g., `fill:#9E9E9E,color:#fff`)
-  - **Docs / Literature** — yellow (e.g., `fill:#F5C518,color:#333`)
-- Apply `classDef` at the top of the diagram and assign classes to every node.
-- **Color & Edge Legend (图例):** Always include a legend showing both:
-  1. Every node color category used in the diagram (Main / Core / Tool / Simulation / ML Weights / Data / Legacy / Docs).
-  2. Edge line styles distinguishing **Data Flow** (solid arrow `-->`: upstream data/file/array $\rightarrow$ downstream consumer/artifact) vs. **Call / Service Dependency** (dashed arrow `-.->`: **Callee $\dashrightarrow$ Caller**, e.g., module/solver/weights providing functionality to the calling script).
-  When rendering to PNG/HTML, place a clean horizontal legend bar at the bottom; when rendering pure Mermaid markdown, include a compact `Legend` subgraph or note.
-- **Edge Direction & Arrowhead Visibility (CRITICAL):**
-  - Always use directional arrows (`-->` for data flow, `-.->` for callee-to-caller dependencies) — never use undirected links (`---`).
-  - Keep direction 100% consistent: all data-flow edges point `source --> target`, and all call/service edges point `callee -.-> caller` (e.g., `extract_branch -.-> run_batch_gen`, `model -.-> train_surrogate`, `dispersion_metrics -.-> eval_surrogate`).
-  - **Never let edge labels obscure arrowheads:** In `flowchart TD`, if two connected nodes sit side-by-side on the same horizontal rank, Mermaid's default `nodeSpacing` (~50 px) is often narrower than the edge label, causing the label box to cover the arrowhead so the direction becomes unreadable. To prevent this:
-    1. Prefer vertical (top-down) chains (`A -->|label| B`) over horizontal same-rank edges whenever possible.
-    2. Set generous spacing in Mermaid config (`flowchart: { nodeSpacing: 90, rankSpacing: 65 }`) so any remaining horizontal edges are long enough to show both the label and a clear arrowhead.
-    3. Keep edge direction consistent with data/control flow (e.g., `producer -->|outputs| artifact -->|loads| consumer`, `module -->|defines| trainer`, `checkpoint -->|loads| eval_script`).
-    4. **No orphan-input nodes (except true root sources):** Every code, model, and artifact node—other than true root sources that require no upstream input (e.g., a `.mph` simulation file)—must have at least one incoming arrow showing its input data, config, or caller (e.g., `dataset -->|loads| verify_dataset`, `ml_data -->|loads test| eval_surrogate`, `checkpoints -->|loads| eval_surrogate`).
-    5. **No unexplained terminal sinks:** Every script that writes files (images `.png`, spreadsheets `.csv`/`.xlsx`, `.mat`, `.json`, etc.) or returns computed metrics to downstream scripts must have outgoing `-->|outputs|` or `-->|calls|` arrows to those target nodes. Only if a script genuinely writes no files and has no downstream callers (e.g., a terminal-only diagnostic probe like `inspect_model.m`), state its purpose and `(terminal output only)` directly in its node label.
-- Quote node labels containing parentheses or special characters.
-
-**Avoid false groupings:**
-- Never place a COMSOL `.mph` and an ML weight file in the same subgraph just
-  because they share a folder name like `model/`. Use separate subgraphs or
-  standalone nodes and explain in the role table that they are unrelated.
-
-**Interactive HTML Diagram** (when the user asks for an interactive / clickable
-map and `generative_ui` is available):
-- Render a clean interactive node-graph where clicking any file shows its role,
-  summary, inputs, outputs, and callers.
-- Apply the same color coding scheme described above.
-
-**Export to PNG (Default — Always Save `project_map.png` to Project Root):**
-- By default, always export the rendered Mermaid architecture diagram to `<project_root>/project_map.png` (in addition to or alongside the Mermaid markdown / role table).
-- If `mmdc` (Mermaid CLI) or Playwright is unavailable, render a standalone HTML
-  with `mermaid.js` (`flowchart: { useMaxWidth: false, nodeSpacing: 90, rankSpacing: 65 }`,
-  SVG scaled to `96vw`/`96vh` inside a square viewport) using Edge/Chrome headless at 2x DPI:
-  `msedge.exe --headless=new --disable-gpu --no-sandbox --hide-scrollbars --force-device-scale-factor=2 --window-size=1000,1000 --virtual-time-budget=5000 --screenshot="<project_root>/project_map.png" "file:///..."`
-- Always inspect the generated PNG with `read_file` to verify:
-  1. Text is crisp and the diagram fills the square canvas without excessive whitespace.
-  2. **Every labelled edge has a clearly visible, unobstructed arrowhead** pointing
-     from source to target (not covered by the edge label or clipped against a node
-     border). If any arrowhead is obscured, increase `nodeSpacing`/`rankSpacing` or
-     restructure the horizontal edge into a vertical step and re-export.
-  3. **Color legend is present and legible**, matching every node color used in
-     the diagram.
+#### Mermaid Flowchart (Chat Summary / Fallback)
+When embedding a quick visual directly in chat (or falling back if browser PNG export is unavailable):
+- Prefer `flowchart TD` (or compact `flowchart LR`), apply matching `classDef` colors, use `-->` for data flow and `-.->` for `callee -.-> caller`, keep `nodeSpacing: 90, rankSpacing: 65`, quote labels containing parentheses/special chars, and include a compact legend.
 
 Follow the diagram with a **File & Folder Role Table**:
 
